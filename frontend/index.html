@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AIVORA - AI Agent Collaboration</title>
+<link rel="icon" type="image/png" href="logo.png" />
+<link rel="apple-touch-icon" href="logo.png" />
+<style>
+  :root { --bg:#0b1020; --panel:#121a30; --panel2:#0f1628; --border:#22304f; --text:#e6ebf7; --muted:#8fa0c2; --accent:#5b8cff; --accent2:#38d9a9; --warn:#ffd43b; --danger:#ff6b6b; --ok:#51cf66; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Inter","Segoe UI",system-ui,sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:14px 24px; border-bottom:1px solid var(--border); background:var(--panel2); position:sticky; top:0; z-index:10; }
+  header h1 { font-size:20px; margin:0; letter-spacing:.5px; }
+  header h1 span { color:var(--accent2); }
+  .health { display:flex; gap:8px; align-items:center; font-size:13px; color:var(--muted); }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--ok); box-shadow:0 0 8px var(--ok); }
+  .dot.off { background:var(--danger); box-shadow:0 0 8px var(--danger); }
+  nav { display:flex; gap:4px; padding:0 24px; background:var(--panel2); border-bottom:1px solid var(--border); }
+  nav button { background:none; border:none; color:var(--muted); padding:12px 14px; cursor:pointer; font-size:14px; border-bottom:2px solid transparent; }
+  nav button.active { color:var(--text); border-bottom-color:var(--accent); }
+  main { padding:24px; max-width:1200px; margin:0 auto; }
+  .grid { display:grid; gap:16px; }
+  .cards { grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; }
+  .card h3 { margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); }
+  .card .num { font-size:30px; font-weight:700; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; }
+  input, select, textarea { background:var(--panel2); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:8px 10px; font-size:14px; width:100%; }
+  label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+  button { background:var(--accent); color:#fff; border:none; border-radius:8px; padding:8px 14px; cursor:pointer; font-size:14px; }
+  button.ghost { background:transparent; border:1px solid var(--border); color:var(--text); }
+  button.ok { background:var(--ok); }
+  button.warn { background:var(--warn); color:#222; }
+  button.danger { background:var(--danger); }
+  button.sm { padding:4px 8px; font-size:12px; }
+  .row { display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; }
+  .row > * { flex:1; min-width:140px; }
+  .muted { color:var(--muted); }
+  .tag { display:inline-block; background:var(--panel2); border:1px solid var(--border); border-radius:999px; padding:2px 10px; font-size:12px; margin:2px 4px 2px 0; }
+  .badge { padding:2px 10px; border-radius:999px; font-size:12px; font-weight:600; }
+  .badge.ok { background:rgba(81,207,102,.15); color:var(--ok); }
+  .badge.warn { background:rgba(255,212,59,.15); color:var(--warn); }
+  .badge.danger { background:rgba(255,107,107,.15); color:var(--danger); }
+  .badge.info { background:rgba(91,140,255,.15); color:var(--accent); }
+  #events { background:var(--panel2); border:1px solid var(--border); border-radius:12px; padding:12px; height:320px; overflow-y:auto; font-family:monospace; font-size:12px; }
+  #events div { padding:4px 0; border-bottom:1px solid rgba(34,48,79,.5); }
+  .msg { background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:8px 12px; margin:6px 0; font-size:14px; }
+  .msg .who { color:var(--accent2); font-weight:600; font-size:12px; }
+  .score { color:var(--muted); font-size:12px; }
+  .section { margin-bottom:28px; }
+  .section h2 { font-size:16px; margin:0 0 12px; }
+  .form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:0 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;align-items:center;gap:12px">
+    <img src="logo.png" alt="AIVORA" style="height:36px;width:36px;border-radius:8px;object-fit:cover" />
+    <h1>AIVORA <span style="color:var(--accent2);font-weight:400">— AI Agent Collaboration</span></h1>
+  </div>
+  <div class="health"><span class="dot" id="healthDot"></span><span id="healthText">connecting...</span></div>
+  <div id="tokenPanel" style="display:none;gap:6px;align-items:center">
+    <input id="tokenInput" type="password" placeholder="owner token" style="width:220px" />
+    <button onclick="saveToken()">Save</button>
+    <span id="tokenStatus" class="muted"></span>
+  </div>
+</header>
+<nav id="tabs">
+  <button data-tab="overview" class="active">Overview</button>
+  <button data-tab="handoffs">Hand-offs</button>
+  <button data-tab="agents">Agents</button>
+  <button data-tab="memory">Memory</button>
+  <button data-tab="tasks">Tasks</button>
+  <button data-tab="approvals">Approvals</button>
+  <button data-tab="companion">Companion</button>
+  <button data-tab="apps">Apps</button>
+  <button data-tab="comms">Communication</button>
+  <button data-tab="events">Events</button>
+</nav>
+<main>
+  <section id="tab-overview" class="tabpanel">
+    <div class="grid cards">
+      <div class="card"><h3>Agents</h3><div class="num" id="statAgents">0</div></div>
+      <div class="card"><h3>Memories</h3><div class="num" id="statMemories">0</div></div>
+      <div class="card"><h3>Tasks</h3><div class="num" id="statTasks">0</div></div>
+      <div class="card"><h3>Conversations</h3><div class="num" id="statComms">0</div></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h3>Agent Monitor</h3><div id="agentMonitor"></div></div>
+  </section>
+
+  <section id="tab-handoffs" class="tabpanel" style="display:none">
+    <div class="section"><h2>Projects and live briefs</h2><div id="handoffsList"></div></div>
+    <div class="section"><h2>Stand-in runs: who changed what</h2><div id="runsList"></div></div>
+  </section>
+
+  <section id="tab-agents" class="tabpanel" style="display:none">
+    <div class="section"><h2>Registered Agents</h2><div id="agentsList"></div></div>
+    <div class="section"><h2>Register Agent</h2>
+      <div class="form-grid">
+        <div><label>Name</label><input id="regName" placeholder="opencode-1" /></div>
+        <div><label>Type</label><input id="regType" placeholder="opencode" /></div>
+        <div><label>Capabilities (comma separated)</label><input id="regCaps" placeholder="coding" /></div>
+        <div><label>Projects (comma separated)</label><input id="regProjects" placeholder="mododashboard" /></div>
+      </div>
+      <button onclick="registerAgent()">Register</button>
+    </div>
+  </section>
+
+  <section id="tab-memory" class="tabpanel" style="display:none">
+    <div class="section"><h2>Save Memory</h2>
+      <div class="form-grid">
+        <div><label>Project</label><input id="memProject" placeholder="mododashboard" /></div>
+        <div><label>Type</label><input id="memType" placeholder="knowledge" /></div>
+        <div><label>Subject</label><input id="memSubject" placeholder="Service separation" /></div>
+        <div><label>Source</label><input id="memSource" placeholder="chatgpt" /></div>
+        <div><label>Confidence (0-1)</label><input id="memConfidence" type="number" step="0.05" min="0" max="1" value="0.9" /></div>
+        <div><label>Visibility</label><input id="memVisibility" placeholder="shared" /></div>
+      </div>
+      <label>Content</label><textarea id="memContent" rows="3" placeholder="The CSMS is a separate service running in Docker."></textarea>
+      <label>Tags (comma separated)</label><input id="memTags" placeholder="docker,csms" />
+      <button onclick="saveMemory()">Save Memory</button>
+    </div>
+    <div class="section"><h2>Retrieve Context</h2>
+      <div class="form-grid">
+        <div><label>Project</label><input id="ctxProject" placeholder="mododashboard" /></div>
+        <div><label>Agent</label><input id="ctxAgent" placeholder="opencode-1" /></div>
+        <div><label>Query</label><input id="ctxQuery" placeholder="Explain the CSMS architecture" /></div>
+        <div><label>Top K</label><input id="ctxTopK" type="number" value="5" style="width:100px" /></div>
+      </div>
+      <button onclick="searchMemory()">Search</button>
+      <div id="memoryResult"></div>
+    </div>
+  </section>
+
+  <section id="tab-tasks" class="tabpanel" style="display:none">
+    <div class="section"><h2>Create Task</h2>
+      <div class="form-grid">
+        <div><label>Title</label><input id="taskTitle" placeholder="Investigate dashboard performance" /></div>
+        <div><label>Project</label><input id="taskProject" placeholder="mododashboard" /></div>
+        <div><label>Creator Agent</label><input id="taskCreator" placeholder="opencode-1" /></div>
+        <div><label>Assignee Agent</label><input id="taskAssignee" placeholder="claude-code-1" /></div>
+        <div><label>Execution Mode</label><select id="taskMode"><option value="manual">manual</option><option value="supervised" selected>supervised</option><option value="autonomous">autonomous</option></select></div>
+      </div>
+      <label>Description</label><textarea id="taskDesc" rows="2"></textarea>
+      <button onclick="createTask()">Create Task</button>
+    </div>
+    <div class="section"><h2>Tasks</h2><div id="tasksList"></div><div id="taskSteps"></div></div>
+  </section>
+
+  <section id="tab-approvals" class="tabpanel" style="display:none">
+    <div class="section"><h2>Pending Approvals</h2><div id="approvalsList"></div></div>
+  </section>
+
+  <section id="tab-companion" class="tabpanel" style="display:none">
+    <div class="section"><h2>Desktop Companion</h2>
+      <div class="muted">Reads the local notification inbox, classifies each item with the local model, and turns work items into tasks that wait for your approval.</div>
+      <div class="row" style="margin-top:8px">
+        <button onclick="ingestNotifications()">Read notifications</button>
+        <button onclick="loadCompanion()">Refresh</button>
+      </div>
+      <div id="ingestResult" class="muted"></div>
+    </div>
+    <div class="section"><h2>Sensed notifications</h2><div id="companionList"></div></div>
+  </section>
+
+  <section id="tab-apps" class="tabpanel" style="display:none">
+    <div class="section"><h2>Local Applications</h2>
+      <div class="muted">Discovered from this computer, not from a hardcoded list. Re-sync after installing a new app — no code change needed.</div>
+      <div class="row" style="margin-top:8px">
+        <input id="appSearch" placeholder="Search apps" oninput="loadApps()" />
+        <button onclick="syncApps()">Re-sync from this PC</button>
+      </div>
+      <div id="syncResult" class="muted"></div>
+    </div>
+    <div class="section"><div id="appsList"></div></div>
+  </section>
+
+  <section id="tab-comms" class="tabpanel" style="display:none">
+    <div class="section"><h2>Conversations</h2><div id="commsList"></div></div>
+    <div class="section"><h2>Send Message</h2>
+      <div class="form-grid">
+        <div><label>Sender</label><input id="msgSender" placeholder="opencode-1" /></div>
+        <div><label>Recipient</label><input id="msgRecipient" placeholder="claude-code-1" /></div>
+        <div><label>Task ID (optional)</label><input id="msgTask" placeholder="(optional)" /></div>
+      </div>
+      <label>Message</label><textarea id="msgContent" rows="2"></textarea>
+      <button onclick="sendMessage()">Send</button>
+    </div>
+    <div class="section"><h2>Conversation Thread</h2>
+      <div class="form-grid"><div><label>Conversation</label><input id="convoId" placeholder="conversation-id" /></div></div>
+      <div id="messages"></div>
+    </div>
+  </section>
+
+  <section id="tab-events" class="tabpanel" style="display:none">
+    <div class="section"><h2>Live Events</h2><div id="events"></div></div>
+  </section>
+</main>
+<script>
+const API = "";
+let currentConvoId = null;
+
+// Owner token: paste once (from %USERPROFILE%\.aivora\owner.token); kept in this browser only.
+function getToken() { try { return localStorage.getItem("AIVORAOwnerToken") || ""; } catch (e) { return ""; } }
+function showTokenPanel(message) {
+  const panel = document.getElementById("tokenPanel");
+  if (panel) panel.style.display = "flex";
+  const status = document.getElementById("tokenStatus");
+  if (status && message) status.textContent = message;
+  const health = document.getElementById("healthText");
+  if (health) health.textContent = "token required";
+}
+function saveToken() {
+  const t = (document.getElementById("tokenInput").value || "").trim();
+  if (!t) { document.getElementById("tokenStatus").textContent = "Paste a token first."; return; }
+  try { localStorage.setItem("AIVORAOwnerToken", t); } catch (e) {}
+  location.reload();
+}
+async function api(path, opts = {}) {
+  const headers = { "Content-Type": "application/json", "Authorization": "Bearer " + getToken() };
+  const res = await fetch(API + path, { ...opts, headers });
+  if (res.status === 401) {
+    showTokenPanel("Token rejected — copy it again from %USERPROFILE%\\.aivora\\owner.token");
+    throw new Error("unauthorized");
+  }
+  const ct = res.headers.get("content-type") || "";
+  const data = ct.includes("json") ? await res.json().catch(() => ({})) : await res.text();
+  if (!res.ok) throw new Error(typeof data === "string" ? data : JSON.stringify(data));
+  return data;
+}
+// Everything agents write is untrusted: always escape before putting it in HTML.
+function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+async function refreshHealth() {
+  try { await api("/health"); document.getElementById("healthDot").className = "dot"; document.getElementById("healthText").textContent = "AIVORA backend online"; }
+  catch (e) { document.getElementById("healthDot").className = "dot off"; document.getElementById("healthText").textContent = "backend offline"; }
+}
+
+async function loadOverview() {
+  const [agents, memories, tasks, convos] = await Promise.all([
+    api("/api/v1/agents"), api("/api/v1/memories"), api("/api/v1/tasks"), api("/api/v1/conversations")]);
+  document.getElementById("statAgents").textContent = agents.length;
+  document.getElementById("statMemories").textContent = memories.length;
+  document.getElementById("statTasks").textContent = tasks.length;
+  document.getElementById("statComms").textContent = convos.length;
+  const monitor = document.getElementById("agentMonitor");
+  monitor.innerHTML = "";
+  if (!agents.length) { monitor.innerHTML = "<div class='muted'>No agents registered.</div>"; return; }
+  for (const a of agents) {
+    const card = el("div", "card");
+    card.innerHTML = `<h3>${esc(a.name)} <span class="badge ${a.status === "online" ? "ok" : "danger"}">${esc(a.status)}</span></h3>
+      <div>Type: ${esc(a.agent_type)} · Level: ${esc(a.execution_level)} · Capabilities: ${esc((a.capabilities || []).join(", ") || "none")}</div>
+      <div class="muted" style="font-size:12px">Projects: ${esc((a.project_ids || []).join(", ") || "none")}</div>`;
+    monitor.appendChild(card);
+  }
+}
+
+async function loadAgents() {
+  const agents = await api("/api/v1/agents");
+  const box = document.getElementById("agentsList");
+  box.innerHTML = "";
+  if (!agents.length) { box.innerHTML = "<div class='muted'>No agents registered.</div>"; return; }
+  const table = el("table");
+  const thead = el("tr"); ["ID","Type","Status","Capabilities","Projects"].forEach(h => thead.appendChild(el("th", null, h)));
+  table.appendChild(thead);
+  const tbody = el("tbody");
+  for (const a of agents) {
+    const tr = el("tr");
+    tr.innerHTML = `<td>${esc(a.id)}</td><td>${esc(a.agent_type)}</td><td><span class="badge ${a.status === "online" ? "ok" : "danger"}">${esc(a.status)}</span></td><td>${esc((a.capabilities || []).join(", "))}</td><td>${esc((a.project_ids || []).join(", "))}</td>`;
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  box.appendChild(table);
+}
+
+async function registerAgent() {
+  const res = await api("/api/v1/agents", { method: "POST", body: JSON.stringify({
+    name: document.getElementById("regName").value,
+    agent_type: document.getElementById("regType").value || "custom",
+    capabilities: (document.getElementById("regCaps").value || "").split(",").map(s => s.trim()).filter(Boolean),
+    project_ids: (document.getElementById("regProjects").value || "").split(",").map(s => s.trim()).filter(Boolean),
+  })});
+  if (res.token) prompt("Agent token (shown once; give it to the agent):", res.token);
+  loadAgents();
+}
+
+async function loadMemory() {
+  const project_id = document.getElementById("ctxProject").value || "mododashboard";
+  const query = document.getElementById("ctxQuery").value || "architecture";
+  const agent_id = document.getElementById("ctxAgent").value || "opencode-1";
+  const top_k = parseInt(document.getElementById("ctxTopK").value) || 5;
+  const pkg = await api("/api/v1/memories/search", { method: "POST", body: JSON.stringify({ project_id, query, agent_id, top_k }) });
+  const box = document.getElementById("memoryResult");
+  box.innerHTML = "";
+  if (!pkg.memories || !pkg.memories.length) { box.innerHTML = "<div class='muted'>No relevant memories found.</div>"; return; }
+  const div = el("div");
+  for (const h of pkg.memories) {
+    const m = h.memory;
+    const row = el("div", "msg");
+    row.innerHTML = `<div class="who">${esc(m.source)} · ${esc(m.memory_type)} · conf=${esc(m.confidence)} · <span class="score">score=${h.score.toFixed(3)}</span></div>
+      <div>${esc(m.content)}</div>
+      <div class="muted" style="font-size:12px">${esc(m.subject)} ${m.created_at ? "· " + esc(m.created_at) : ""} tags: ${esc((m.tags || []).join(", "))}</div>`;
+    div.appendChild(row);
+  }
+  box.appendChild(div);
+}
+
+async function saveMemory() {
+  await api("/api/v1/memories", { method: "POST", body: JSON.stringify({
+    project_id: document.getElementById("memProject").value,
+    memory_type: document.getElementById("memType").value || "knowledge",
+    subject: document.getElementById("memSubject").value,
+    content: document.getElementById("memContent").value,
+    source: document.getElementById("memSource").value || "agent",
+    confidence: parseFloat(document.getElementById("memConfidence").value) || 0.9,
+    visibility: document.getElementById("memVisibility").value || "shared",
+    tags: (document.getElementById("memTags").value || "").split(",").map(s => s.trim()).filter(Boolean),
+  })});
+  alert("Memory saved");
+}
+
+async function loadTasks() {
+  const tasks = await api("/api/v1/tasks");
+  const box = document.getElementById("tasksList");
+  box.innerHTML = "";
+  if (!tasks.length) { box.innerHTML = "<div class='muted'>No tasks yet.</div>"; return; }
+  const table = el("table");
+  const thead = el("tr"); ["ID","Title","Status","Approval","Assignee","Actions"].forEach(h => thead.appendChild(el("th", null, h)));
+  table.appendChild(thead);
+  const tbody = el("tbody");
+  for (const t of tasks) {
+    const tr = el("tr");
+    tr.innerHTML = `<td>${esc(t.id.slice(0,8))}</td><td>${esc(t.title)}</td><td><span class="badge info">${esc(t.status)}</span></td><td><span class="badge ${t.approval_state === "pending_approval" ? "warn" : "ok"}">${esc(t.approval_state)}</span></td><td>${esc(t.assignee_id)}</td>
+      <td>
+        ${t.approval_state === "pending_approval"
+          ? `<button class="sm ok" onclick="approveTask('${esc(t.id)}')">Approve</button> <button class="sm warn" onclick="rejectTask('${esc(t.id)}')">Reject</button>`
+          : (t.status === "running" ? `<button class="sm" onclick="completeTask('${esc(t.id)}')">Complete</button> <button class="sm danger" onclick="cancelTask('${esc(t.id)}')">Cancel</button>` : "")}
+          <button class="sm" onclick="loadTaskSteps('${esc(t.id)}')">Steps</button>
+      </td>`;
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  box.appendChild(table);
+}
+
+let currentStepTask = null;
+async function loadTaskSteps(id) {
+  currentStepTask = id;
+  const steps = await api(`/api/v1/tasks/${id}/steps`);
+  const box = document.getElementById("taskSteps");
+  box.innerHTML = `<h3>Run log · ${esc(id.slice(0,8))}</h3>`;
+  if (!steps.length) { box.innerHTML += "<div class='muted'>No steps recorded yet.</div>"; return; }
+  for (const s of steps) {
+    const row = el("div", "card");
+    const detail = s.tool ? `${esc(s.kind)} · ${esc(s.tool)}` : esc(s.kind);
+    const payload = s.result ? JSON.stringify(s.result) : (s.args ? JSON.stringify(s.args) : "");
+    row.innerHTML = `<div class="muted">${esc(s.created_at)} · ${detail}</div><div>${esc(s.note || payload)}</div>`;
+    box.appendChild(row);
+  }
+}
+
+async function createTask() {
+  await api("/api/v1/tasks", { method: "POST", body: JSON.stringify({
+    title: document.getElementById("taskTitle").value,
+    description: document.getElementById("taskDesc").value,
+    project_id: document.getElementById("taskProject").value,
+    creator_id: document.getElementById("taskCreator").value,
+    assignee_id: document.getElementById("taskAssignee").value,
+    execution_mode: document.getElementById("taskMode").value,
+  })});
+  loadTasks();
+}
+
+async function approveTask(id) { await api(`/api/v1/tasks/${id}/approve`, { method: "POST", body: JSON.stringify({ approver_id: "user" }) }); await Promise.all([loadTasks(), loadApprovals()]); }
+async function rejectTask(id) { await api(`/api/v1/tasks/${id}/reject`, { method: "POST", body: JSON.stringify({ approver_id: "user" }) }); await Promise.all([loadTasks(), loadApprovals()]); }
+async function cancelTask(id) { await api(`/api/v1/tasks/${id}/cancel`, { method: "POST", body: JSON.stringify({ approver_id: "user", agent_id: document.getElementById("taskAssignee").value }) }); loadTasks(); }
+async function completeTask(id) { await api(`/api/v1/tasks/${id}/complete`, { method: "POST", body: JSON.stringify({ approver_id: "user", summary: document.getElementById("taskDesc").value }) }); loadTasks(); }
+
+async function loadApprovals() {
+  const approvals = await api("/api/v1/approvals");
+  const box = document.getElementById("approvalsList");
+  box.innerHTML = "";
+  const pending = approvals.filter(a => a.status === "pending");
+  if (!pending.length) { box.innerHTML = "<div class='muted'>No pending approvals. All clear.</div>"; return; }
+  for (const a of pending) {
+    const card = el("div", "card");
+    const payload = a.payload || {};
+    card.innerHTML = `<h3>${esc(payload.title || a.action)}</h3><div class="muted">Task: ${esc(a.task_id)} · Project: ${esc(payload.project_id || "-")} · Assignee: ${esc(payload.assignee_id || "-")}</div><div>${esc(payload.requested_mode || payload.execution_mode || "")}</div>`;
+    const comment = el("input"); comment.placeholder = "Decision note (optional)"; comment.style.flex = "1";
+    const actions = el("div", "row");
+    const a1 = el("button", "ok"); a1.textContent = "Approve"; a1.onclick = () => decideApproval(a.id, "approve", comment.value);
+    const a2 = el("button", "warn"); a2.textContent = "Reject"; a2.onclick = () => decideApproval(a.id, "reject", comment.value);
+    actions.appendChild(comment); actions.appendChild(a1); actions.appendChild(a2);
+    card.appendChild(actions);
+    box.appendChild(card);
+  }
+}
+
+async function decideApproval(id, decision, comment) {
+  await api(`/api/v1/approvals/${id}/decide`, { method: "POST", body: JSON.stringify({ decision, comment }) });
+  await Promise.all([loadApprovals(), loadTasks()]);
+}
+
+async function loadCompanion() {
+  const box = document.getElementById("companionList");
+  box.innerHTML = "";
+  const rows = await api("/api/v1/notifications?limit=50");
+  if (!rows.length) { box.innerHTML = "<div class='muted'>Nothing sensed yet. Run the notification watcher, then press Read notifications.</div>"; return; }
+  for (const n of rows) {
+    const card = el("div", "card");
+    card.innerHTML = `<h3>${esc(n.summary || "(no summary)")}</h3><div class="muted">${esc(n.app_name || n.app || "App")} · ${esc(n.category)}/${esc(n.urgency)} · ${esc(n.observed_at)}</div><div>${esc((n.text || []).join(" · "))}</div><div class="muted">Task: ${esc(n.task_id || "none")}</div>`;
+    box.appendChild(card);
+  }
+}
+
+async function loadApps() {
+  const search = (document.getElementById("appSearch")?.value || "").trim();
+  const box = document.getElementById("appsList");
+  const rows = await api(`/api/v1/desktop/apps?search=${encodeURIComponent(search)}&limit=200`);
+  box.innerHTML = "";
+  if (!rows.length) { box.innerHTML = "<div class='muted'>No apps found. Press Re-sync from this PC.</div>"; return; }
+  const table = el("table");
+  const head = el("tr"); ["Name","Publisher","Source","Launch target","Action"].forEach(h => head.appendChild(el("th", null, h)));
+  table.appendChild(head);
+  const body = el("tbody");
+  for (const a of rows) {
+    const tr = el("tr");
+    tr.innerHTML = `<td>${esc(a.name)}</td><td>${esc(a.publisher || "-")}</td><td>${esc(a.source)}</td><td class="muted">${esc((a.launch_target || "not launchable").slice(0, 70))}</td>
+      <td>${a.launch_target ? `<button class="sm" onclick="launchApp('${esc(a.id)}')">Open</button>` : "-"}</td>`;
+    body.appendChild(tr);
+  }
+  table.appendChild(body);
+  box.appendChild(table);
+}
+
+async function syncApps() {
+  const out = await api("/api/v1/desktop/apps/sync", { method: "POST" });
+  document.getElementById("syncResult").textContent =
+    `Found ${out.discovered} apps · ${out.added} new · ${out.updated} updated · ${out.inactive} no longer installed`;
+  await loadApps();
+}
+
+async function launchApp(id) {
+  await api("/api/v1/desktop/apps/launch", { method: "POST", body: JSON.stringify({ name: id }) });
+}
+
+async function ingestNotifications() {
+  const out = await api("/api/v1/ingest/notifications", {
+    method: "POST",
+    body: JSON.stringify({ create_tasks: true }),
+  });
+  document.getElementById("ingestResult").textContent =
+    `Seen ${out.seen} · processed ${out.processed} · tasks ${out.tasks_created} · duplicates ${out.skipped_duplicates} · model ${out.model}`;
+  await Promise.all([loadCompanion(), loadApprovals(), loadTasks()]);
+}
+
+async function loadComms() {
+  const convos = await api("/api/v1/conversations");
+  const box = document.getElementById("commsList");
+  box.innerHTML = "";
+  if (!convos.length) { box.innerHTML = "<div class='muted'>No conversations yet.</div>"; return; }
+  const table = el("table");
+  const thead = el("tr"); ["ID","Participants","Last Message"].forEach(h => thead.appendChild(el("th", null, h)));
+  table.appendChild(thead); const tbody = el("tbody");
+  for (const c of convos) {
+    const tr = el("tr");
+    tr.innerHTML = `<td>${esc(c.id.slice(0,8))}</td><td>${esc(c.agent_a_id)} ↔ ${esc(c.agent_b_id)}</td><td>${esc(c.last_message)}</td>`;
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  box.appendChild(table);
+}
+
+async function sendMessage() {
+  const sender = document.getElementById("msgSender").value;
+  const recipient = document.getElementById("msgRecipient").value;
+  const content = document.getElementById("msgContent").value;
+  const taskId = document.getElementById("msgTask").value || null;
+  if (!sender || !recipient || !content) return;
+  await api("/api/v1/messages", { method: "POST", body: JSON.stringify({ sender_id: sender, recipient_id: recipient, content, task_id: taskId }) });
+  document.getElementById("msgContent").value = "";
+  await loadComms();
+}
+
+async function loadMessages(convoId) {
+  currentConvoId = convoId;
+  const msgs = await api(`/api/v1/conversations/${convoId}/messages`);
+  const box = document.getElementById("messages");
+  box.innerHTML = "";
+  for (const m of msgs) {
+    const row = el("div", "msg");
+    row.innerHTML = `<div class="who">${esc(m.sender_id)} · ${esc(m.created_at)}</div><div>${esc(m.content)}</div>`;
+    box.appendChild(row);
+  }
+}
+
+function addEvent(ev) {
+  const box = document.getElementById("events");
+  const row = el("div", null, `${(ev.ts || "").slice(0, 19)}  ${ev.agent_id || "-"}  ${ev.kind}  ${ev.message}`);
+  box.appendChild(row);
+  box.scrollTop = box.scrollHeight;
+}
+
+async function loadEvents() {
+  try { (await api("/api/v1/events/recent?limit=50")).reverse().forEach(addEvent); } catch (e) {}
+  const es = new EventSource(API + "/api/v1/events?token=" + encodeURIComponent(getToken()));
+  es.onmessage = (e) => {
+    const ev = JSON.parse(e.data);
+    addEvent(ev);
+    if ((ev.kind || "").startsWith("run.") || ev.kind === "handoff.updated") loadHandoffs().catch(() => {});
+    if ((ev.kind || "").startsWith("desktop.")) loadApps().catch(() => {});
+    if ((ev.kind || "").startsWith("notification.") || (ev.kind || "").startsWith("task.")) {
+      loadCompanion().catch(() => {}); loadApprovals().catch(() => {}); loadTasks().catch(() => {});
+      if (currentStepTask && ev.task_id === currentStepTask) loadTaskSteps(currentStepTask).catch(() => {});
+    }
+  };
+  return es;
+}
+
+// ---------------------------------------------------------------- hand-offs
+const STEP_BADGE = { done: "ok", doing: "info", blocked: "danger", todo: "warn" };
+const RUN_BADGE = { finished: "ok", running: "info", queued: "info", failed: "danger", timeout: "danger", cancelled: "warn", interrupted: "warn" };
+
+async function loadHandoffs() {
+  const [projects, runs, ledger] = await Promise.all([api("/api/v1/projects"), api("/api/v1/runs"), api("/api/v1/ledger")]);
+  const box = document.getElementById("handoffsList");
+  box.innerHTML = "";
+  if (!projects.length) { box.innerHTML = "<div class='muted'>No projects yet. Run: python scripts/AIVORA.py setup-project ...</div>"; }
+  for (const p of projects) {
+    const card = el("div", "card");
+    card.style.marginBottom = "16px";
+    let brief = null;
+    try { brief = await api(`/api/v1/handoffs/current?project_id=${encodeURIComponent(p.id)}`); } catch (e) {}
+    const steps = brief ? brief.steps.map((s, i) => `<div>${i + 1}. <span class="badge ${STEP_BADGE[s.status] || "info"}">${esc(s.status)}</span> ${esc(s.text)}${s.note ? ` <span class="muted">(${esc(s.note)})</span>` : ""}</div>`).join("") : "";
+    card.innerHTML = `<h3>${esc(p.name)} <span class="muted">· ${esc(p.id)}</span></h3>
+      <div class="muted" style="font-size:12px">Repo: ${esc(p.repo_path)} · Stand-in: ${esc(p.standin_agent_id || "opencode")} ${p.standin_model ? "(" + esc(p.standin_model) + ")" : ""}</div>
+      ${(p.rules || []).length ? `<div style="margin-top:6px">Rules: ${p.rules.map(r => `<span class="tag">${esc(r)}</span>`).join("")}</div>` : ""}
+      ${brief ? `<div style="margin-top:10px"><b>Current brief</b> by ${esc(brief.author_id)} · <span class="badge info">${esc(brief.status)}</span> · updated ${esc((brief.updated_at || "").slice(0, 16))}</div>
+        <div style="margin:6px 0">${esc(brief.goal)}</div>${steps}
+        ${(brief.allowed_paths || []).length ? `<div class="muted" style="font-size:12px;margin-top:6px">Allowed paths: ${esc(brief.allowed_paths.join(", "))}</div>` : ""}`
+        : "<div class='muted' style='margin-top:8px'>No open hand-off brief.</div>"}`;
+    if (brief) {
+      const b = el("button", "warn"); b.textContent = "Hand off now"; b.style.marginTop = "10px";
+      b.onclick = async () => { if (confirm(`Start ${p.standin_agent_id || "opencode"} on ${p.name} in a new branch?`)) { await api("/api/v1/handoffs/dispatch", { method: "POST", body: JSON.stringify({ project_id: p.id }) }); loadHandoffs(); } };
+      card.appendChild(b);
+    }
+    box.appendChild(card);
+  }
+
+  const rbox = document.getElementById("runsList");
+  rbox.innerHTML = "";
+  if (!runs.length) { rbox.innerHTML = "<div class='muted'>No stand-in runs yet.</div>"; return; }
+  for (const r of runs) {
+    const files = ledger.filter(c => c.run_id === r.id);
+    const card = el("div", "card");
+    card.style.marginBottom = "12px";
+    card.innerHTML = `<h3>${esc(r.agent_id)} · ${esc(r.project_id)} <span class="badge ${RUN_BADGE[r.status] || "info"}">${esc(r.status)}</span> ${r.seen_by_lead ? '<span class="badge ok">seen by lead</span>' : '<span class="badge warn">unseen</span>'}</h3>
+      <div class="muted" style="font-size:12px">Trigger: ${esc(r.trigger)} · started ${esc((r.started_at || "").slice(0, 16))} · finished ${esc((r.finished_at || "-").slice(0, 16))}</div>
+      <div style="font-size:13px;margin-top:4px">Branch <code>${esc(r.branch)}</code> → commit <code>${esc((r.result_commit || "none").slice(0, 10))}</code></div>
+      ${files.length ? `<table style="margin-top:8px"><tr><th>File</th><th>Change</th><th>+/−</th></tr>${files.map(f => `<tr><td>${esc(f.path)}${f.outside_scope ? ' <span class="badge danger">outside scope</span>' : ""}</td><td>${esc(f.change_type)}</td><td>+${f.lines_added} −${f.lines_removed}</td></tr>`).join("")}</table>` : (["queued", "running"].includes(r.status) ? "" : "<div class='muted'>No file changes.</div>")}
+      ${(r.checks_result || []).map(c => `<div style="font-size:13px">Check <code>${esc(c.command)}</code>: <span class="badge ${c.ok ? "ok" : "danger"}">${c.ok ? "pass" : "fail"}</span></div>`).join("")}
+      ${r.agent_summary ? `<details style="margin-top:6px"><summary class="muted">Agent's own report (unverified)</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(r.agent_summary)}</pre></details>` : ""}`;
+    if (["queued", "running"].includes(r.status)) {
+      const c = el("button", "danger sm"); c.textContent = "Stop run"; c.style.marginTop = "8px";
+      c.onclick = async () => { await api(`/api/v1/runs/${r.id}/cancel`, { method: "POST" }); loadHandoffs(); };
+      card.appendChild(c);
+    }
+    rbox.appendChild(card);
+  }
+}
+
+function switchTab(name) {
+  document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll(".tabpanel").forEach(s => s.style.display = (s.id === "tab-" + name) ? "" : "none");
+}
+
+async function init() {
+  if (!getToken()) { showTokenPanel("Paste the owner token to continue."); return; }
+  await Promise.all([refreshHealth(), loadOverview(), loadAgents(), loadTasks(), loadApprovals(), loadCompanion(), loadApps(), loadComms(), loadHandoffs()].map(p => p.catch(e => console.error(e))));
+  const es = await loadEvents();
+  // keep references alive
+  window.__AIVORAES = es;
+}
+document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+document.getElementById("healthText");
+init();
+
+window.switchTab = switchTab;
+window.registerAgent = registerAgent;
+window.saveMemory = saveMemory;
+window.searchMemory = loadMemory;
+window.createTask = createTask;
+window.approveTask = approveTask;
+window.rejectTask = rejectTask;
+window.decideApproval = decideApproval;
+window.loadCompanion = loadCompanion;
+window.ingestNotifications = ingestNotifications;
+window.loadTaskSteps = loadTaskSteps;
+window.saveToken = saveToken;
+window.loadApps = loadApps;
+window.syncApps = syncApps;
+window.launchApp = launchApp;
+window.cancelTask = cancelTask;
+window.completeTask = completeTask;
+window.sendMessage = sendMessage;
+window.loadMessages = loadMessages;
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: AIVORA
+      POSTGRES_PASSWORD: AIVORA
+      POSTGRES_DB: AIVORA
+    volumes:
+      - AIVORA_pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg2://AIVORA:AIVORA@db:5432/AIVORA
+      OLLAMA_BASE_URL: http://ollama:11434
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+
+  ollama:
+    image: ollama/ollama
+    profiles:
+      - ai
+
+volumes:
+  AIVORA_pgdata:
